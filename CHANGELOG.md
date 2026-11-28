@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Contribution workflow**: GitHub issue forms (bug report / feature request, auto-labelled) and a pull request template carrying the project checklist (tests, CHANGELOG, bilingual docs, AGPL-3.0) join the repo; CONTRIBUTING.md now documents the fork → branch → pull request flow and the Chinese-first bilingual documentation order.
 - **COCO→YOLO conversion via dataflow-cv**: `scripts/convert_coco_seg.py` is retired (reference implementation moves to the private notes); conversion now uses `dataflow-cv convert coco2yolo` (≥3.2.0) — polygons merged, `iscrowd=1` skipped by default with `--save-crowd` opt-in; dataset docs updated.
 
 ## [1.7.0] - 2026-11-15

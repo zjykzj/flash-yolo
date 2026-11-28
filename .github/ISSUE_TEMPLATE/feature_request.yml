@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest an enhancement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation
+      description: What problem does this solve, or what use case does it enable
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What the feature should look like, at a high level
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any workarounds or alternative designs you've thought about
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Papers, upstream links, benchmark numbers, anything relevant

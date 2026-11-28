@@ -5,6 +5,19 @@ Thanks for your interest. Issues and pull requests are welcome.
 For substantial changes, open an issue first so the approach can be discussed before you invest in
 an implementation. Small fixes, docs and tests can go straight to a pull request.
 
+## Workflow
+
+1. **Open an issue** for features and larger changes so the scope is agreed before implementation —
+   use the bug report or feature request form (they apply the `bug` / `enhancement` label).
+2. **Fork the repository and create a feature branch** from `main` (`feat/...` or `fix/...`).
+   Direct pushes to `main` are limited to the maintainer's small fixes; everything else is
+   integrated exclusively through pull requests.
+3. **Implement and test** — run `pytest tests/ -q`, the same command CI runs.
+4. **Open a pull request** from your branch: the description is pre-filled with the project
+   checklist (tests, CHANGELOG, docs, AGPL-3.0). Link the related issue with `Closes #N`.
+5. CI runs the core suite on the PR; the maintainer reviews. Update `CHANGELOG.md` and `docs/` in
+   the same PR as the code change.
+
 ## Development setup
 
 ```bash
@@ -45,7 +58,9 @@ pull request.
 - Add or update tests for every behavior change. Bit-level parity and loss parity tests are the
   regression gates — run the relevant ones before opening a pull request.
 - Printed output (logs, exceptions, argparse help) is English; code comments are Chinese-English
-  mixed; documentation under `docs/` is Chinese.
+  mixed. Documentation is bilingual: `docs/zh/` is developed first and `docs/en/` aligned to it —
+  update both languages in the same change (submitting English only is acceptable; the maintainer
+  aligns the Chinese side).
 - Update `CHANGELOG.md` under `[Unreleased]` for user-visible changes (Added / Changed / Fixed /
   Removed), following the existing entry format.
 
@@ -57,7 +72,8 @@ trade-offs in the body. See `git log` for the established style.
 
 ## Pull requests
 
-- Describe what changed and why; link the related issue when there is one.
+- The description is pre-filled from the PR template — complete the summary, link the related
+  issue (`Closes #N`), and work through its checklist.
 - List the tests you ran and their result.
 - Note any behavior, configuration or weight-compatibility changes.
 - By contributing, you agree that your contributions are licensed under the repository's
