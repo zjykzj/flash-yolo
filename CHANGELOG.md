@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-11-29
+
+### Added
+
+- **C++ inference examples**: an `examples/` directory adds six standalone C++17 CMake projects (detection / segmentation / pose × ONNX Runtime / TensorRT) with image and video modes, self-contained CTest suites, and no footprint outside the folder.
+
 ### Changed
 
 - **Contribution workflow**: GitHub issue forms (bug report / feature request, auto-labelled) and a pull request template carrying the project checklist (tests, CHANGELOG, bilingual docs, AGPL-3.0) join the repo; CONTRIBUTING.md now documents the fork → branch → pull request flow and the Chinese-first bilingual documentation order.
