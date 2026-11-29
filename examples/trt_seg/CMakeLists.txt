@@ -7,7 +7,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
-find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs videoio)
 find_package(CUDAToolkit REQUIRED)  # cudaMalloc/cudaMemcpy only (cudart)
 
 # TensorRT discovery: -DTRT_ROOT=... or the TRT_ROOT / TENSORRT_ROOT env vars

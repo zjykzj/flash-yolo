@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -25,6 +26,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -237,6 +239,16 @@ inline std::string name_for(const std::vector<std::string>& names, int cid) {
     if (cid >= 0 && cid < (int)names.size()) return names[cid];
     return std::to_string(cid);
 }
+inline std::string counts_line(const Detections& dets, const std::vector<std::string>& names) {
+    std::string counts;
+    std::map<int, int> tally;
+    for (const auto& d : dets.boxes) ++tally[d.cls];
+    for (const auto& [cid, n] : tally) {
+        if (!counts.empty()) counts += ", ";
+        counts += std::to_string(n) + " " + name_for(names, cid) + (n > 1 ? "s" : "");
+    }
+    return counts.empty() ? "no detections" : counts;
+}
 
 // Masks first (alpha 0.5 per-class color, float32 accumulation + single uint8
 // truncation at the end — numpy astype(uint8) truncates, cv::saturate_cast rounds),
@@ -293,12 +305,43 @@ inline cv::Mat draw_detections(const cv::Mat& image_bgr, const Detections& dets,
 }
 
 // ---------------------------------------------------------------------------
+
+// ---- input dispatch: image path vs video (file / stream URL / camera index) ----
+inline bool is_all_digits(const std::string& s) {
+    return !s.empty() && std::all_of(s.begin(), s.end(), [](char c) { return c >= '0' && c <= '9'; });
+}
+
+inline bool is_image_path(const std::string& p) {
+    static const std::vector<std::string> kImageExt = {
+        ".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"};
+    std::string ext = std::filesystem::path(p).extension().string();
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+                   [](unsigned char c) { return (char)std::tolower(c); });
+    return std::find(kImageExt.begin(), kImageExt.end(), ext) != kImageExt.end();
+}
+
+// video output next to the source: <stem>_out.<mp4|avi> — .avi/.mjpg sources keep the
+// AVI container (MJPG codec), everything else defaults to mp4v in an .mp4 container;
+// streams get stream_out.mp4 (URLs have no meaningful stem).
+inline std::string default_video_out_path(const std::string& source) {
+    namespace fs = std::filesystem;
+    if (source.find("://") != std::string::npos) return "stream_out.mp4";
+    fs::path p(source);
+    std::string ext = p.extension().string();
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+                   [](unsigned char c) { return (char)std::tolower(c); });
+    bool avi = (ext == ".avi" || ext == ".mjpg");
+    return (p.parent_path() / (p.stem().string() + "_out" + (avi ? ".avi" : ".mp4"))).string();
+}
+
+// ---------------------------------------------------------------------------
 // CLI + small utilities
 // ---------------------------------------------------------------------------
 struct Args {
     std::string model, image, out, names_file;
     float conf = 0.25f;
-    int imgsz = -1;  // -1 = use the graph/engine input size
+    int imgsz = -1;      // -1 = use the graph/engine input size
+    int max_frames = 0;  // video: 0 = until EOF
     bool ok = true;
     std::string err;
 };
@@ -349,6 +392,14 @@ inline Args parse_args(int argc, char** argv) {
         } else if (s == "--names") {
             if (!take()) return a;
             a.names_file = argv[++i];
+        } else if (s == "--max-frames") {
+            if (!take()) return a;
+            a.max_frames = parse_int(argv[++i]);
+            if (a.max_frames < 0) {
+                a.ok = false;
+                a.err = "invalid --max-frames value";
+                return a;
+            }
         } else if (s == "--imgsz") {
             if (!take()) return a;
             a.imgsz = parse_int(argv[++i]);
@@ -359,7 +410,7 @@ inline Args parse_args(int argc, char** argv) {
             }
         } else if (s == "--help" || s == "-h") {
             a.ok = false;
-            a.err = "usage: <model> <image> [--conf F] [--out FILE] [--names FILE] [--imgsz N]";
+            a.err = "usage: <model> <image|video> [--conf F] [--out FILE] [--names FILE] [--imgsz N] [--max-frames N]";
             return a;
         } else if (!s.empty() && s[0] == '-') {
             a.ok = false;
@@ -371,7 +422,7 @@ inline Args parse_args(int argc, char** argv) {
     }
     if (pos.size() < 2) {
         a.ok = false;
-        a.err = "usage: <model> <image> [--conf F] [--out FILE] [--names FILE] [--imgsz N]";
+        a.err = "usage: <model> <image|video> [--conf F] [--out FILE] [--names FILE] [--imgsz N] [--max-frames N]";
         return a;
     }
     a.model = pos[0];

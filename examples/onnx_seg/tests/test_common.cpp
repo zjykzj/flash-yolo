@@ -331,7 +331,27 @@ static void test_decode_masks_deletterbox() {
     CHECK(masks[0].at<uchar>(719, 640) == 0);    // content row 359 was zeroed by crop
 }
 
+
+// --- video dispatch helpers ------------------------------------------------
+
+static void test_video_dispatch() {
+    CHECK(is_all_digits("0"));
+    CHECK(is_all_digits("12"));
+    CHECK(!is_all_digits(""));
+    CHECK(!is_all_digits("a.mp4"));
+    CHECK(is_image_path("traffic.jpg"));
+    CHECK(is_image_path("traffic.JPG"));  // case-insensitive
+    CHECK(!is_image_path("traffic.mp4"));
+    CHECK(!is_image_path("rtsp://cam/stream"));
+    CHECK(!is_image_path("0"));
+    CHECK(default_video_out_path("/a/b/traffic.mp4") == "/a/b/traffic_out.mp4");
+    CHECK(default_video_out_path("/a/b/traffic.avi") == "/a/b/traffic_out.avi");
+    CHECK(default_video_out_path("/a/b/traffic.mjpg") == "/a/b/traffic_out.avi");
+    CHECK(default_video_out_path("rtsp://cam/stream") == "stream_out.mp4");
+}
+
 int main() {
+    test_video_dispatch();
     test_round_half_even();
     test_letterbox_geometry();
     test_preprocess();

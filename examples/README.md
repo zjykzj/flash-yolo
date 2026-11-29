@@ -26,6 +26,7 @@ python scripts/export.py --weights weights/yolo26n.safetensors --out yolo26n.onn
 cmake -S onnx_det -B onnx_det/build -DONNXRUNTIME_ROOT=/path/to/onnxruntime-linux-x64-1.30.0
 cmake --build onnx_det/build -j
 ./onnx_det/build/onnx_det yolo26n.onnx traffic.jpg --out out.jpg
+./onnx_det/build/onnx_det yolo26n.onnx traffic.mp4  # video -> traffic_out.mp4
 ctest --test-dir onnx_det/build                     # unit tests; smoke skips without a model
 ```
 
@@ -42,6 +43,10 @@ cmake --build examples/build -j
 
 ## Runtime contract (what each binary replicates)
 
+- Input dispatch: image suffixes run the single-image path; anything else (video
+  files, stream URLs, an all-digit camera index) runs the per-frame video path
+  writing `<source>_out.mp4` (`.avi`/`.mjpg` keep AVI/MJPG) at the source fps,
+  sized from the first frame — `--max-frames N` caps it.
 - Letterbox: `r = min(imgsz/h, imgsz/w)`, dims rounded with **Python `round()`
   (banker's) semantics**, `INTER_LINEAR` resize, gray-114 pad, BGR→RGB, `/255`
   float32 `(1,3,H,W)` — no mean/std.

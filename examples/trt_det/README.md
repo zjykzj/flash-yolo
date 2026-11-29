@@ -44,18 +44,26 @@ out of scope for this example.
 
 ```bash
 ./build/trt_det yolo26n.engine traffic.jpg --conf 0.25 --out out.jpg
-./build/trt_det yolo26n.fp16.engine traffic.jpg --conf 0.25 --out out.jpg
+./build/trt_det yolo26n.engine traffic.mp4                          # -> traffic_out.mp4
+./build/trt_det yolo26n.engine 0 --max-frames 100                   # camera index (digits = camera)
 ```
+
+The input is dispatched by extension: image suffixes (.jpg/.png/...) run the single-image
+path; anything else — video files, stream URLs (`rtsp://...`) or a camera index (all-digit
+argument) — runs the per-frame video path, which writes `<source>_out.mp4` (`.avi`/`.mjpg`
+sources keep the AVI container with MJPG) at the source fps, sized from the first frame.
 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--conf F` | 0.25 | confidence threshold (strictly greater-than filter) |
-| `--out FILE` | `<image>_out.<ext>` | annotated output image |
+| `--out FILE` | `<image>_out.<ext>` / `<video>_out.mp4` | annotated output image / video |
 | `--names FILE` | COCO 80 | one class name per line (custom-dataset exports) |
-| `--imgsz N` | engine size | must match the engine or an error is raised |
+| `--imgsz N` | graph size | must match the exported graph or an error is raised |
+| `--max-frames N` | 0 (until EOF) | video only: stop after N frames |
 
-The console prints one line per detection, the summary line and the three-stage
-timings; the annotated image is written to `--out`.
+The console prints one line per detection (image mode) or per frame (video mode), the
+summary line and the three-stage timings; the annotated image / video is written to
+`--out`.
 
 ## Tests
 
