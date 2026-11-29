@@ -5,16 +5,19 @@ the artifacts of `scripts/export.py` (E2E exports only — no `--raw`/NMS, no
 `--dynamic`, no YOLOE). Each folder is a **complete independent CMake project**:
 copy any one of them out of this repository and it builds and runs unchanged.
 Pre/post-processing replicates the Python pipeline (letterbox with half-to-even
-rounding, E2E conf filter without NMS, mask decode with the double threshold),
-and each folder carries its own CTest unit tests plus an env-gated smoke test —
-decoupled from the repository's `tests/` suite and CI.
+rounding, E2E conf filter without NMS, mask decode with the double threshold,
+keypoint mapping and COCO skeleton drawing), and each folder carries its own
+CTest unit tests plus an env-gated smoke test — decoupled from the repository's
+`tests/` suite and CI.
 
 | Folder | Backend | Task | Extra deps (beyond OpenCV) |
 |--------|---------|------|----------------------------|
 | [`onnx_det`](onnx_det) | ONNX Runtime (CPU) | detection | onnxruntime release tarball |
 | [`onnx_seg`](onnx_seg) | ONNX Runtime (CPU) | segmentation | onnxruntime release tarball |
+| [`onnx_pose`](onnx_pose) | ONNX Runtime (CPU) | pose estimation | onnxruntime release tarball |
 | [`trt_det`](trt_det) | TensorRT (GPU) | detection | TensorRT + CUDA |
 | [`trt_seg`](trt_seg) | TensorRT (GPU) | segmentation | TensorRT + CUDA |
+| [`trt_pose`](trt_pose) | TensorRT (GPU) | pose estimation | TensorRT + CUDA |
 
 ## Quick start (onnx_det)
 
@@ -48,5 +51,10 @@ cmake --build examples/build -j
 - Seg masks: `coeff @ proto` logits (no sigmoid) → bilinear upsample to the
   network size → `>0` binarize → half-open box crop → de-letterbox → bilinear
   resize to the original size → `>0.5` binarize (0/1 uint8).
+- Pose: output0 is `(M, 6+nk)` with keypoints already decoded to letterbox
+  pixels and sharing the top-k selection; `kpt_shape` (`[K, D]`) comes from the
+  ONNX metadata / engine sidecar JSON (`--kpt-shape` overrides), keypoints are
+  mapped back and clipped like boxes, and the COCO 17-point skeleton is drawn
+  with visibility < 0.5 points skipped.
 - TRT fp16 engines: the input tensor is half-precision (converted on the host);
   E2E output0 is fp32, the proto output is half and converted after D2H.

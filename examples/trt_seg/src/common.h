@@ -1,4 +1,4 @@
-// common.h — vendored pre/post-processing shared by the C++ inference examples.
+// common.h — vendored segmentation pre/post-processing for this example.
 //
 // Replicates the Python-side runtime contract of the Flash-YOLO repo
 // (data/preprocess.py, utils/postprocess.py, utils/visualize.py, utils/engines/base.py):
@@ -6,12 +6,11 @@
 //   * E2E detection post: strict conf filter, no NMS, scale_boxes back to original coords
 //   * E2E segmentation masks: coeff @ proto logits (no sigmoid), bilinear upsample,
 //     >0 binarize, half-open box crop, de-letterbox, resize, >0.5 binarize
-//   * draw_detections with the fixed 76-color palette and label style
+//   * draw_detections with the fixed 76-color palette, label style and mask blending
 //
 // Header-only and dependency-free beyond OpenCV + the standard library, so the unit
 // tests (tests/test_common.cpp) build and run without onnxruntime / TensorRT.
-// This file is byte-identical across the four example folders on purpose — copy any
-// folder out of the repo and it remains a complete, self-contained project.
+// Copy this folder anywhere — it is a complete, self-contained project.
 #pragma once
 
 #include <opencv2/opencv.hpp>

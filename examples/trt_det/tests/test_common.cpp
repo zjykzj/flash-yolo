@@ -172,20 +172,6 @@ static void test_draw_box_label() {
     CHECK(out2.at<cv::Vec3b>(0, 10) == c1);
 }
 
-static void test_mask_blend() {
-    cv::Mat img(1, 1, CV_8UC3);
-    img.at<cv::Vec3b>(0, 0) = cv::Vec3b(100, 100, 100);
-    Detections dets;
-    dets.boxes.push_back(Detection{0.0f, 0.0f, 1.0f, 1.0f, 0.9f, 0});
-    dets.masks.push_back(cv::Mat(1, 1, CV_8UC1, cv::Scalar(255)));
-    // blend_masks directly — draw_detections paints boxes/labels over the masks
-    // (Python does the same), which would overwrite this pixel.
-    cv::Mat out = img.clone();
-    blend_masks(out, dets);
-    // 0.5*100 + 0.5*color, numpy astype(uint8) truncation (not rounding)
-    CHECK(out.at<cv::Vec3b>(0, 0) == cv::Vec3b(177, 114, 50));
-}
-
 // --- fp16 bit conversion (fp16.h, no GPU needed) -----------------------------
 
 static void test_fp16_bits() {
@@ -220,8 +206,8 @@ int main() {
     test_scale_boxes();
     test_e2e_filter();
     test_palette();
+    test_fp16_bits();
     test_draw_box_label();
-    test_mask_blend();
     test_fp16_bits();
     if (g_fail) {
         std::printf("%d check(s) failed\n", g_fail);

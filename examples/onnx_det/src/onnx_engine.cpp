@@ -27,7 +27,7 @@ OnnxEngine::OnnxEngine(const std::string& path) {
         auto name = session_->GetOutputNameAllocated(i, alloc);
         output_names_.push_back(name.get());
         auto shape = session_->GetOutputTypeInfo(i).GetTensorTypeAndShapeInfo().GetShape();
-        if (shape.size() == 4) has_proto = true;  // (1, nm, H/4, W/4) prototype
+        if (shape.size() == 4) throw std::runtime_error("expected a single (M, 6) output");
     }
 }
 
@@ -89,14 +89,7 @@ int run_inference(const Args& args) {
         double inf_ms = t_inf.ms();
 
         Timer t_post;
-        cv::Mat lb_boxes, coeffs;
-        Detections dets = postprocess_detect(outs[0], args.conf, lb, image.rows, image.cols,
-                                             &lb_boxes, &coeffs);
-        if (eng.has_proto) {
-            // graph output order matches export.py: output0 (dets), output1 (proto)
-            dets.masks = decode_masks(coeffs, outs.back(), lb_boxes, lb, (int)eng.in_h,
-                                      (int)eng.in_w, image.rows, image.cols);
-        }
+        Detections dets = postprocess_detect(outs[0], args.conf, lb, image.rows, image.cols);
         double post_ms = t_post.ms();
 
         std::vector<std::string> names =

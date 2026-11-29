@@ -5,7 +5,11 @@
 cmake_minimum_required(VERSION 3.20)
 project(flash_yolo_examples CXX)
 
+enable_testing()  # aggregate the per-folder CTest suites into one run
+
 add_subdirectory(onnx_det)
 add_subdirectory(onnx_seg)
+add_subdirectory(onnx_pose)
 add_subdirectory(trt_det)
 add_subdirectory(trt_seg)
+add_subdirectory(trt_pose)

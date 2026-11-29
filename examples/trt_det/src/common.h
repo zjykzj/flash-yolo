@@ -1,17 +1,14 @@
-// common.h — vendored pre/post-processing shared by the C++ inference examples.
+// common.h — vendored detection pre/post-processing for this example.
 //
 // Replicates the Python-side runtime contract of the Flash-YOLO repo
 // (data/preprocess.py, utils/postprocess.py, utils/visualize.py, utils/engines/base.py):
 //   * letterbox with Python round() (banker's / half-to-even) semantics, pad 114
 //   * E2E detection post: strict conf filter, no NMS, scale_boxes back to original coords
-//   * E2E segmentation masks: coeff @ proto logits (no sigmoid), bilinear upsample,
-//     >0 binarize, half-open box crop, de-letterbox, resize, >0.5 binarize
 //   * draw_detections with the fixed 76-color palette and label style
 //
 // Header-only and dependency-free beyond OpenCV + the standard library, so the unit
 // tests (tests/test_common.cpp) build and run without onnxruntime / TensorRT.
-// This file is byte-identical across the four example folders on purpose — copy any
-// folder out of the repo and it remains a complete, self-contained project.
+// Copy this folder anywhere — it is a complete, self-contained project.
 #pragma once
 
 #include <opencv2/opencv.hpp>
@@ -96,7 +93,6 @@ struct Detection {
 
 struct Detections {
     std::vector<Detection> boxes;
-    std::vector<cv::Mat> masks;  // seg only: N x CV_8UC1 at (ori_h, ori_w)
 };
 
 inline void scale_boxes(std::vector<Detection>& boxes, const Letterbox& lb, int ori_h, int ori_w) {
@@ -108,82 +104,20 @@ inline void scale_boxes(std::vector<Detection>& boxes, const Letterbox& lb, int 
     }
 }
 
-// E2E output0 (M, 6+nm) CV_32F = [x1,y1,x2,y2,conf,cls, coeff...] in letterbox pixels.
-// Filters strictly conf > thr (no NMS — the graph already did the two-stage top-k) and
-// maps boxes back to original-image coords. Also returns the kept letterbox-space rows
-// and mask coefficients, which the seg branch feeds to decode_masks.
+// E2E output0 (M, 6) CV_32F = [x1,y1,x2,y2,conf,cls] in letterbox pixels. Filters
+// strictly conf > thr (no NMS — the graph already did the two-stage top-k) and maps
+// boxes back to original-image coords.
 inline Detections postprocess_detect(const cv::Mat& output0, float conf, const Letterbox& lb,
-                                     int ori_h, int ori_w, cv::Mat* lb_boxes_out = nullptr,
-                                     cv::Mat* coeffs_out = nullptr) {
+                                     int ori_h, int ori_w) {
     Detections dets;
-    const int M = output0.rows, W6 = output0.cols, nm = W6 - 6;
-    std::vector<cv::Vec4f> kept;  // letterbox space
-    std::vector<float> coeff_flat;
+    const int M = output0.rows;
     for (int i = 0; i < M; ++i) {
         const float* r = output0.ptr<float>(i);
         if (!(r[4] > conf)) continue;
-        kept.emplace_back(r[0], r[1], r[2], r[3]);
         dets.boxes.push_back(Detection{r[0], r[1], r[2], r[3], r[4], (int)r[5]});
-        if (nm > 0) coeff_flat.insert(coeff_flat.end(), r + 6, r + W6);
     }
     scale_boxes(dets.boxes, lb, ori_h, ori_w);
-    if (lb_boxes_out) {
-        *lb_boxes_out = cv::Mat((int)kept.size(), 4, CV_32F);
-        if (!kept.empty())
-            std::memcpy(lb_boxes_out->data, kept.data(), kept.size() * sizeof(cv::Vec4f));
-    }
-    if (coeffs_out && nm > 0 && !kept.empty()) {
-        *coeffs_out = cv::Mat((int)kept.size(), nm, CV_32F, coeff_flat.data()).clone();
-    }
     return dets;
-}
-
-// ---------------------------------------------------------------------------
-// E2E mask decode (utils/postprocess.py::process_mask)
-//   logits = coeffs (M,nm) @ proto (nm,mh*mw)   — no sigmoid anywhere
-//   bilinear upsample to (net_h,net_w)          — align_corners=False == cv::INTER_LINEAR
-//   >0 binarize; half-open crop by the letterbox-space box; de-letterbox;
-//   bilinear resize to (ori_h,ori_w); >0.5 binarize.
-// Masks are processed one at a time (== Python's chunked loop; the full batch of
-// (M,640,640) float intermediates would cost ~0.5 GiB).
-// ---------------------------------------------------------------------------
-inline std::vector<cv::Mat> decode_masks(const cv::Mat& coeffs, const cv::Mat& proto,
-                                         const cv::Mat& lb_boxes, const Letterbox& lb,
-                                         int net_h, int net_w, int ori_h, int ori_w) {
-    std::vector<cv::Mat> masks;
-    const int M = coeffs.rows;
-    if (M == 0) return masks;
-    const int nm = proto.size[0], mh = proto.size[1], mw = proto.size[2];
-    cv::Mat proto2d(nm, mh * mw, CV_32F, (void*)proto.data);  // no-copy view (contiguous)
-    cv::Mat logits(M, mh * mw, CV_32F);
-    cv::gemm(coeffs, proto2d, 1.0, cv::noArray(), 0.0, logits);
-    for (int k = 0; k < M; ++k) {
-        cv::Mat l1(mh, mw, CV_32F, logits.ptr<float>(k));  // no-copy view
-        cv::Mat up;
-        cv::resize(l1, up, cv::Size(net_w, net_h), 0, 0, cv::INTER_LINEAR);
-        cv::Mat bin;
-        cv::threshold(up, bin, 0.0, 1.0, cv::THRESH_BINARY);  // strictly > 0 (0/1 scale)
-        // half-open box crop: keep cols/rows c with x1 <= c < x2 (integer grid vs float box)
-        const float* b = lb_boxes.ptr<float>(k);
-        int cx1 = std::max(0, (int)std::ceil((double)b[0]));
-        int cy1 = std::max(0, (int)std::ceil((double)b[1]));
-        int cx2 = std::min(net_w, (int)std::floor((double)b[2]));
-        int cy2 = std::min(net_h, (int)std::floor((double)b[3]));
-        cv::Mat cropped = cv::Mat::zeros(net_h, net_w, CV_32F);
-        if (cx2 > cx1 && cy2 > cy1)
-            bin(cv::Range(cy1, cy2), cv::Range(cx1, cx2))
-                .copyTo(cropped(cv::Range(cy1, cy2), cv::Range(cx1, cx2)));
-        // de-letterbox: round(pad - 0.1) == stored top/left; bottom/right = top/left + new_h/new_w
-        cv::Mat content = cropped(cv::Range(lb.top, lb.top + lb.new_h),
-                                  cv::Range(lb.left, lb.left + lb.new_w));
-        cv::Mat scaled;
-        cv::resize(content, scaled, cv::Size(ori_w, ori_h), 0, 0, cv::INTER_LINEAR);
-        cv::Mat mout;
-        cv::threshold(scaled, mout, 0.5, 1.0, cv::THRESH_BINARY);  // strictly > 0.5 (0/1 scale)
-        mout.convertTo(mout, CV_8U);  // values are exactly 0/1 — conversion is lossless
-        masks.push_back(mout);
-    }
-    return masks;
 }
 
 // ---------------------------------------------------------------------------
@@ -239,44 +173,9 @@ inline std::string name_for(const std::vector<std::string>& names, int cid) {
     return std::to_string(cid);
 }
 
-// Masks first (alpha 0.5 per-class color, float32 accumulation + single uint8
-// truncation at the end — numpy astype(uint8) truncates, cv::saturate_cast rounds),
-// then boxes + labels.
-inline void blend_masks(cv::Mat& out, const Detections& dets) {
-    cv::Mat acc;
-    out.convertTo(acc, CV_32FC3);
-    for (size_t k = 0; k < dets.masks.size(); ++k) {
-        const cv::Mat& m = dets.masks[k];
-        if (m.empty() || cv::countNonZero(m) == 0) continue;
-        const auto& col = PALETTE[dets.boxes[k].cls % 76];
-        const float cb = (float)col[0], cg = (float)col[1], cr = (float)col[2];
-        for (int y = 0; y < m.rows; ++y) {
-            const uchar* mp = m.ptr<uchar>(y);
-            cv::Vec3f* ap = acc.ptr<cv::Vec3f>(y);
-            for (int x = 0; x < m.cols; ++x) {
-                if (!mp[x]) continue;
-                cv::Vec3f& p = ap[x];
-                p[0] = p[0] * 0.5f + cb * 0.5f;
-                p[1] = p[1] * 0.5f + cg * 0.5f;
-                p[2] = p[2] * 0.5f + cr * 0.5f;
-            }
-        }
-    }
-    for (int y = 0; y < out.rows; ++y) {
-        cv::Vec3b* op = out.ptr<cv::Vec3b>(y);
-        const cv::Vec3f* ap = acc.ptr<cv::Vec3f>(y);
-        for (int x = 0; x < out.cols; ++x) {
-            op[x][0] = (uchar)ap[x][0];
-            op[x][1] = (uchar)ap[x][1];
-            op[x][2] = (uchar)ap[x][2];
-        }
-    }
-}
-
 inline cv::Mat draw_detections(const cv::Mat& image_bgr, const Detections& dets,
                                const std::vector<std::string>& names) {
     cv::Mat out = image_bgr.clone();
-    if (!dets.masks.empty()) blend_masks(out, dets);
     char buf[64];
     for (const auto& b : dets.boxes) {
         cv::Scalar color(PALETTE[b.cls % 76][0], PALETTE[b.cls % 76][1], PALETTE[b.cls % 76][2]);

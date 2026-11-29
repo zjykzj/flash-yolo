@@ -71,15 +71,14 @@ TrtEngine::TrtEngine(const std::string& path) {
             in_w = b.dims.d[3];
         } else {
             ++n_outputs;
-            if (b.dims.nbDims == 4) has_proto = true;
         }
         if (cudaMalloc(&b.dev, b.nbytes) != cudaSuccess)
             throw std::runtime_error("cudaMalloc failed for binding " + b.name);
         b.host.resize(b.nbytes);
         bindings_.push_back(std::move(b));
     }
-    if (n_inputs != 1 || n_outputs < 1 || n_outputs > 2)
-        throw std::runtime_error("expected exactly 1 input and 1-2 outputs, got " +
+    if (n_inputs != 1 || n_outputs != 1)
+        throw std::runtime_error("expected exactly 1 input and 1 output, got " +
                                  std::to_string(n_inputs) + " / " + std::to_string(n_outputs));
 }
 
@@ -92,18 +91,12 @@ TrtEngine::~TrtEngine() {
 }
 
 std::vector<cv::Mat> TrtEngine::run(const cv::Mat& x) {
-    // locate input + outputs (engine order: output0 first, proto second)
+    // locate the single input and output
     Binding* input = nullptr;
     Binding* out0 = nullptr;
-    Binding* proto = nullptr;
     for (auto& b : bindings_) {
-        if (b.is_input) {
-            input = &b;
-        } else if (b.dims.nbDims == 3) {
-            out0 = &b;
-        } else {
-            proto = &b;
-        }
+        if (b.is_input) input = &b;
+        else out0 = &b;
     }
     if (!input || !out0) throw std::runtime_error("engine I/O layout not recognized");
 
@@ -131,7 +124,7 @@ std::vector<cv::Mat> TrtEngine::run(const cv::Mat& x) {
     if (cudaStreamSynchronize(stream_) != cudaSuccess)
         throw std::runtime_error("cudaStreamSynchronize failed");
 
-    // D2H: non-fp32 outputs (half proto) are converted to fp32 on the host
+    // D2H: non-fp32 outputs are converted to fp32 on the host
     auto fetch = [&](Binding& b) -> cv::Mat {
         if (cudaMemcpy(b.host.data(), b.dev, b.nbytes, cudaMemcpyDeviceToHost) != cudaSuccess)
             throw std::runtime_error("cudaMemcpy D2H failed");
@@ -147,7 +140,7 @@ std::vector<cv::Mat> TrtEngine::run(const cv::Mat& x) {
     };
 
     cv::Mat o0 = fetch(*out0);
-    // rebuild in the graph layout: (M, 6+nm)
+    // rebuild in the graph layout: (M, 6)
     cv::Mat det = cv::Mat((int)out0->dims.d[1], (int)out0->dims.d[2], CV_32F);
     for (int i = 0; i < det.rows; ++i)
         std::memcpy(det.ptr<float>(i), o0.ptr<float>(0) + (size_t)i * det.cols,
@@ -155,12 +148,6 @@ std::vector<cv::Mat> TrtEngine::run(const cv::Mat& x) {
 
     std::vector<cv::Mat> result;
     result.push_back(det);
-    if (proto) {
-        cv::Mat pf = fetch(*proto);
-        int sizes[3] = {(int)proto->dims.d[1], (int)proto->dims.d[2], (int)proto->dims.d[3]};
-        cv::Mat proto_mat(3, sizes, CV_32F, (void*)pf.data);
-        result.push_back(proto_mat.clone());
-    }
     return result;
 }
 
@@ -197,13 +184,7 @@ int run_inference(const Args& args) {
         double inf_ms = t_inf.ms();
 
         Timer t_post;
-        cv::Mat lb_boxes, coeffs;
-        Detections dets = postprocess_detect(outs[0], args.conf, lb, image.rows, image.cols,
-                                             &lb_boxes, &coeffs);
-        if (eng.has_proto) {
-            dets.masks = decode_masks(coeffs, outs.back(), lb_boxes, lb, (int)eng.in_h,
-                                      (int)eng.in_w, image.rows, image.cols);
-        }
+        Detections dets = postprocess_detect(outs[0], args.conf, lb, image.rows, image.cols);
         double post_ms = t_post.ms();
 
         std::vector<std::string> names =

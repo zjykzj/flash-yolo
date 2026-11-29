@@ -18,7 +18,6 @@
 
 struct TrtEngine {
     int64_t in_h = 0, in_w = 0;  // static engine input (1, 3, H, W)
-    bool has_proto = false;      // seg engines: second output is the mask prototype
 
     explicit TrtEngine(const std::string& path);
     ~TrtEngine();
@@ -26,8 +25,7 @@ struct TrtEngine {
     TrtEngine& operator=(const TrtEngine&) = delete;
 
     // x: (1, 3, H, W) CV_32F RGB in [0, 1] — converted to half on the host when
-    // the engine input tensor is fp16. Returns outputs in engine order, batch
-    // stripped: output0 as (M, 6+nm) CV_32F, proto as (nm, mh, mw) CV_32F.
+    // the engine input tensor is fp16. Returns output0 as (M, 6) CV_32F.
     std::vector<cv::Mat> run(const cv::Mat& x);
 
 private:
