@@ -361,7 +361,8 @@ COCO keypoints json（`person_keypoints_*.json`，17 点，`nc=1`），描述符
 cp config/datasets/coco-pose.yaml config/datasets/local/coco-pose.yaml   # 然后编辑 `path:`
 ```
 
-关键点描述符字段（`kpt_shape`、`flip_idx`、`skeleton`）见
+YOLO-pose txt 标签（`cls xc yc w h px py v ...`，D=2/D=3）同样支持训练、评估与推理。
+关键点描述符字段（`kpt_shape`、`flip_idx`、`skeleton`）与 txt 格式见
 [docs/zh/datasets/README.md](docs/zh/datasets/README.md)。COCO-pose 的 val 协议是
 **2,346 张有有效关键点的图**，不是检测的 5,000 张。
 

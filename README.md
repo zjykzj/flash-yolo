@@ -375,9 +375,10 @@ dataset:
 cp config/datasets/coco-pose.yaml config/datasets/local/coco-pose.yaml   # then edit `path:`
 ```
 
-Keypoint descriptor fields (`kpt_shape`, `flip_idx`, `skeleton`):
-[docs/datasets/README.md](docs/en/datasets/README.md). The COCO-pose val protocol is **2,346
-images with valid keypoints**, not the 5,000-image detection split.
+YOLO-pose txt labels (`cls xc yc w h px py v ...`, D=2/D=3) are also supported for training,
+evaluation and inference. Keypoint descriptor fields (`kpt_shape`, `flip_idx`, `skeleton`) and
+the txt format: [docs/datasets/README.md](docs/en/datasets/README.md). The COCO-pose val
+protocol is **2,346 images with valid keypoints**, not the 5,000-image detection split.
 
 **Train**
 
