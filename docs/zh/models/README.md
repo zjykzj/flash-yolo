@@ -31,8 +31,9 @@ python scripts/train.py --data coco --model yolov3-tiny --imgsz 416
   `flash-yolo` / `flash-yolo-seg` / `flash-yolo-pose` 只有 `flash`，`yolov3-tiny` 只有
   `tiny`——对这些架构传 `--scale` 会告警且不生效。
 - `yolo26-pose` / `flash-yolo-pose` 使用 `--data coco-pose`（COCO keypoints json，17 点、
-  `nc=1`）。`yolo26-pose` 的官方 400 轮配方是 O365 检测预训练 + COCO-pose 微调，从零训练
-  不与官方 like-for-like；`flash-yolo-pose` 没有官方权重，从零训练用 `default` 配方。
+  `nc=1`；YOLO-pose txt 同样支持，见 datasets/yolo.md）。`yolo26-pose` 的官方 400 轮配方
+  是 O365 检测预训练 + COCO-pose 微调，从零训练不与官方 like-for-like；`flash-yolo-pose`
+  没有官方权重，从零训练用 `default` 配方。
   两者训练/评估/导出/推理均已接入，细节见 [yolo26-pose.md](yolo26-pose.md) /
   [flash-yolo-pose.md](flash-yolo-pose.md)。
 - `yoloe-26` 支持 prompt-free（-pf）与文本 prompt 权重；`--raw` 不适用，`--nms` 仅支持

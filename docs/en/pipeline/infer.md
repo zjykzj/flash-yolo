@@ -88,8 +88,8 @@ Labels        -> runs/predict/predict21/labels
   by nearest point, skipped under 3 points — the same convention as the official `save_txt`).
 - Pose weights: keypoints and skeleton are drawn (points with visibility <0.5 are skipped);
   `labels/*.txt` writes YOLO-pose rows `cls xc yc w h px1 py1 v1 ... pxK pyK vK` (x/y normalized
-  to the original image, v is the visibility score). `--data coco-pose` supplies the skeleton;
-  without a descriptor the COCO 17-point skeleton is used.
+  to the original image, v is the visibility score). `--data` with any pose descriptor (COCO or
+  YOLO) supplies the skeleton; without a descriptor the COCO 17-point skeleton is used.
 - Video mode **does not write `labels/`** (per-frame txt has no stable naming semantics); the
   codec follows the suffix: `.avi`/`.mjpg` use MJPG, everything else mp4v; when writing fails it
   errors and suggests switching to `.avi`.

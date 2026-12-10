@@ -32,7 +32,8 @@ python scripts/train.py --data coco --model yolov3-tiny --imgsz 416
   `flash-yolo` / `flash-yolo-seg` / `flash-yolo-pose` only `flash`, `yolov3-tiny` only
   `tiny` — passing `--scale` for those warns and does nothing.
 - `yolo26-pose` / `flash-yolo-pose` use `--data coco-pose` (COCO keypoints JSON, 17 points,
-  `nc=1`). The `yolo26-pose` official 400-epoch recipe is O365 detection pretraining +
+  `nc=1`; YOLO-pose txt also supported — see datasets/yolo.md). The `yolo26-pose` official
+  400-epoch recipe is O365 detection pretraining +
   COCO-pose finetuning, so from-scratch runs are not like-for-like; `flash-yolo-pose` has no
   official weights and uses the `default` recipe from scratch. Training/eval/export/infer are
   all wired for both; see [yolo26-pose.md](yolo26-pose.md) /
