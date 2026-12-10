@@ -225,6 +225,9 @@ class CocoEvaluator:
         coco_gt = self._materialize()
         coco_dt = coco_gt.loadRes(self.results)
         coco_eval = COCOeval(coco_gt, coco_dt, "keypoints")
+        n_kpt = len(self.results[0]["keypoints"]) // 3  # 每条结果 K*3（x,y,v 交错）
+        if n_kpt != 17:  # pycocotools 硬编码 COCO-17 sigmas；自定义 K 与 FastPoseMetrics 同口径
+            coco_eval.params.kpt_oks_sigmas = np.ones(n_kpt, np.float64) / n_kpt
         coco_eval.params.imgIds = (sorted(self.image_ids) if self.image_ids
                                    else sorted({r["image_id"] for r in self.results}))
         coco_eval.evaluate()

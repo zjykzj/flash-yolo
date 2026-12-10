@@ -160,6 +160,9 @@ def main():
         if args.single_cls:
             parser.error("--single-cls is not supported for pose evaluation "
                          "(COCO-pose is already nc=1)")
+        if spec.kpt_shape is not None and spec.kpt_shape[1] != 3:
+            parser.error(f"pose evaluation requires kpt_shape [K, 3] (pycocotools OKS uses x,y,v); "
+                         f"got {list(spec.kpt_shape)} — D=2 supports training/inference only")
     # YOLOE prompt mode：text 支持 E2E + o2m/NMS；pf 仅 E2E（raw 列数随提案过滤变化）
     meta = load_meta(args.weights)
     prompt_mode = (prompt_mode_from_weights(args.weights, meta)
