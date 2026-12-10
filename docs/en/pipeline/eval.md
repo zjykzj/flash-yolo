@@ -140,12 +140,18 @@ Segmentation weights automatically produce two tables: the same results evaluate
 
 ## 7. Pose (yolo26-pose / flash-yolo-pose)
 
-- `--data coco-pose`: COCO `person_keypoints_*.json`; the evaluator uses
-  `iou_type="keypoints"` (pycocotools OKS, `maxDets=20`). **Val only evaluates the 2,346 images
-  with valid keypoints** (not 5,000); `scripts/eval.py` filters by `num_keypoints > 0`.
+- `--data coco-pose`: COCO `person_keypoints_*.json`; **YOLO-pose txt descriptors work too**
+  (`format: yolo` + `kpt_shape`, GT assembled from labels — see
+  [../datasets/yolo.md](../datasets/yolo.md)). The evaluator uses `iou_type="keypoints"`
+  (pycocotools OKS, `maxDets=20`). **Val only evaluates images with valid keypoints** (2,346 of
+  COCO-pose, not 5,000): COCO filters by `num_keypoints > 0`, YOLO by per-row v>0.
 - The table is `Class Images Instances AP AP50 AP75 AP(M) AP(L) AR`; there is no bbox-style P/R
   and no small bucket. `results.json` writes COCO keypoints results (`keypoints` + `score`).
 - `--nms` uses the pose o2m branch; `--single-cls` is not applicable to pose.
+- Formal evaluation requires **D=3** (OKS needs x,y,v; D=2 errors out clearly); K≠17 works
+  (sigmas switch to ones(k)/k). YOLO-side OKS uses the bbox area (txt has no segmentation
+  area) — a different convention than COCO json, so cross-format numbers are not directly
+  comparable.
 - FastPoseMetrics now follows the COCO keypoint convention: it ignores `num_keypoints==0`
   annotations and uses the annotation `area`. On the same checkpoint it is within ~0.02 AP of
   pycocotools and AR@20 matches; training logs are trend-only — formal numbers come from this

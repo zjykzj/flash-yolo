@@ -41,12 +41,11 @@ def build_train_dataset(cfg, spec, role="train", augment=True, limit=0, progress
     task="segment"：COCO json（多边形 / RLE 解码 / 损坏时 bbox 回退）与 YOLO txt
     （多边形行，bbox 行矩形回退）
     都支持；两种格式最终都走同一条 (imgs, targets, masks) 训练契约。
+    task="pose"：COCO keypoints json 与 YOLO-pose txt 都支持（kpt_shape 由描述符提供，
+    D=2/D=3 均可训练；正式评估限 D=3——见 build_eval_dataset 与 scripts/eval.py）。
     """
     _check_paths(spec, role)
     r = spec.role(role)
-    if task == "pose" and spec.format != "coco":
-        raise ValueError(f"{spec.name}: pose training currently requires a COCO descriptor "
-                         f"(format: coco), got {spec.format!r}")
     if task == "pose" and spec.kpt_shape is None:
         raise ValueError(f"{spec.name}: pose training requires 'kpt_shape' in the descriptor")
     if spec.format == "coco":
@@ -61,7 +60,11 @@ def build_train_dataset(cfg, spec, role="train", augment=True, limit=0, progress
         return ds
     return YoloTrainDataset(cfg, r.images, r.labels, spec.names, label=role, augment=augment,
                             limit=limit, progress=progress, progress_file=progress_file,
-                            segment=(task == "segment"), single_cls=single_cls)
+                            segment=(task == "segment"), single_cls=single_cls,
+                            pose=(task == "pose"),
+                            kpt_shape=spec.kpt_shape if task == "pose" else None,
+                            flip_idx=spec.flip_idx if task == "pose" else None,
+                            require_keypoints=(task == "pose"))
 
 
 def build_eval_dataset(spec, role="val", progress=False, progress_file=None, task="detect",
@@ -69,12 +72,11 @@ def build_eval_dataset(spec, role="val", progress=False, progress_file=None, tas
     """评估集（按 spec.format 分派）；--limit 由调用方对评估循环切片（口径与既有 eval 一致）
 
     task="segment" 时 YOLO 侧额外保留多边形（seg_val / gt_dict 的 pycocotools segmentation）。
+    task="pose" 时 YOLO-pose txt 与 COCO keypoints json 同契约：keypoints()/areas() 供训练
+    中验证，gt_dict() 现搭 COCO keypoints GT（D=2 的正式评估在 gt_dict / eval.py 报错）。
     """
     _check_paths(spec, role)
     r = spec.role(role)
-    if task == "pose" and spec.format != "coco":
-        raise ValueError(f"{spec.name}: pose evaluation currently requires a COCO descriptor "
-                         f"(format: coco), got {spec.format!r}")
     if task == "pose" and spec.kpt_shape is None:
         raise ValueError(f"{spec.name}: pose evaluation requires 'kpt_shape' in the descriptor")
     if spec.format == "coco":
@@ -86,4 +88,8 @@ def build_eval_dataset(spec, role="val", progress=False, progress_file=None, tas
             _check_names(spec, ds)
         return ds
     return YoloDataset(r.images, r.labels, spec.names, label=role, progress=progress,
-                       progress_file=progress_file, segment=(task == "segment"), single_cls=single_cls)
+                       progress_file=progress_file, segment=(task == "segment"), single_cls=single_cls,
+                       pose=(task == "pose"),
+                       kpt_shape=spec.kpt_shape if task == "pose" else None,
+                       kpt_names=spec.kpt_names, skeleton=spec.skeleton,
+                       require_keypoints=(task == "pose"))

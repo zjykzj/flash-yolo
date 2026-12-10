@@ -78,3 +78,25 @@ def test_keypoint_offset_lowers_ap():
     ev.update(1, dets)
     m = ev.compute()
     assert m["AP"] < 1.0
+
+
+def test_custom_keypoint_count_uses_uniform_sigmas():
+    """K≠17：kpt_oks_sigmas 换 ones(k)/k（与 FastPoseMetrics 同口径）——不崩、完美匹配仍 AP=1"""
+    k = 5
+    kpts = []
+    for i in range(k):
+        kpts += [10 + i * 5, 20 + i * 5, 2]
+    gt = {"images": [{"id": 1, "file_name": "a.jpg", "width": 100, "height": 100}],
+          "categories": [{"id": 1, "name": "cls",
+                          "keypoints": [f"k{i}" for i in range(k)], "skeleton": []}],
+          "annotations": [{"id": 1, "image_id": 1, "category_id": 1, "bbox": [10, 10, 60, 60],
+                           "area": 3600, "iscrowd": 0,
+                           "keypoints": kpts, "num_keypoints": k}]}
+    ev = CocoEvaluator(gt=gt, nc=1, iou_type="keypoints")
+    arr = np.array(kpts, np.float32).reshape(1, k, 3)
+    arr[..., 2] = 1.0
+    ev.update(1, Detections(boxes=np.array([[10, 10, 70, 70]], np.float32),
+                            scores=np.array([0.9], np.float32),
+                            class_ids=np.array([0], np.int64), keypoints=arr))
+    m = ev.compute()
+    assert m["AP"] == 1.0

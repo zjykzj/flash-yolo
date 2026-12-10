@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **YOLO-pose txt dataset support**: pose training and evaluation now accept YOLO-pose labels (`cls xc yc w h px py v ...`, D=2/D=3) alongside COCO keypoints json — 5-column rows fall back to all-v=0 keypoints, require_keypoints filtering matches the COCO 2,346-image protocol, and evaluation assembles the keypoints GT dict lazily for pycocotools OKS.
+- **Custom keypoint counts in OKS evaluation**: pycocotools hardcodes COCO-17 sigmas; keypoints evaluation now uses uniform sigmas for K≠17 datasets (same convention as FastPoseMetrics), and formal pose evaluation rejects D=2 datasets with a clear error (OKS requires x,y,v).
+
 ## [1.8.0] - 2026-11-29
 
 ### Added

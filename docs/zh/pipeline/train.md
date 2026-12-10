@@ -38,6 +38,7 @@ python scripts/train.py --data coco --model yoloe-26 --scale n --full-finetune \
     --weights weights/yoloe-26n-seg.safetensors --name yoloe-ft-coco --lr0 0.001
 
 # YOLO26-pose：COCO-pose 关键点；官方 400 轮配方，微调从官方 pose 权重开始
+# （pose 数据支持 COCO keypoints json 与 YOLO-pose txt 两种格式，见 ../datasets/yolo.md）
 python scripts/train.py --data coco-pose --model yolo26-pose \
     --weights weights/yolo26n-pose.safetensors \
     --recipe yolo26-pose-coco --epochs 10 --batch 32 --name pose-ft

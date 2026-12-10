@@ -40,6 +40,7 @@ python scripts/train.py --data coco --model yoloe-26 --scale n --full-finetune \
     --weights weights/yoloe-26n-seg.safetensors --name yoloe-ft-coco --lr0 0.001
 
 # YOLO26-pose: COCO-pose keypoints; official 400-epoch recipe, finetune from official pose weights
+# (pose data supports COCO keypoints JSON and YOLO-pose txt — see ../datasets/yolo.md)
 python scripts/train.py --data coco-pose --model yolo26-pose \
     --weights weights/yolo26n-pose.safetensors \
     --recipe yolo26-pose-coco --epochs 10 --batch 32 --name pose-ft

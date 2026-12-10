@@ -85,7 +85,8 @@ Labels        -> runs/predict/predict21/labels
   同口径）。
 - pose 权重：可视化画关键点与骨架（可见性 <0.5 的点不画）；`labels/*.txt` 写 YOLO-pose
   行 `cls xc yc w h px1 py1 v1 ... pxK pyK vK`（x/y 按原图归一化，v 为可见性分数）。
-  `--data coco-pose` 会带出骨架定义；不给描述符时按 COCO 17 点骨架。
+  `--data` 传任意 pose 描述符（COCO 或 YOLO）都会带出骨架定义；不给描述符时按 COCO
+  17 点骨架。
 - 视频模式**不写 `labels/`**（逐帧 txt 没有稳定命名语义）；编码按后缀选：`.avi`/`.mjpg`
   用 MJPG，其余用 mp4v；写不了时报错并提示换 `.avi`。
 - 相机/流的输出尺寸在**首帧**确定；`--show` 在无显示服务器上会告警并自动关闭，不影响写入。

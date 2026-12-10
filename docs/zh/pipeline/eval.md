@@ -125,12 +125,17 @@ Speed: 27.0 ms/image = load 2.5 + preprocess 1.8 + inference 7.5 + postprocess 1
 
 ## 7. Pose（yolo26-pose / flash-yolo-pose）
 
-- `--data coco-pose`：COCO `person_keypoints_*.json`；评估器 `iou_type="keypoints"`，
-  pycocotools OKS，`maxDets=20`。**val 只评估 2,346 张有有效关键点的图**（不是 5,000 张）；
-  `scripts/eval.py` 自动按 `num_keypoints > 0` 过滤。
+- `--data coco-pose`：COCO `person_keypoints_*.json`；**YOLO-pose txt 描述符同样支持**
+  （`format: yolo` + `kpt_shape`，GT 由标签现搭，见 [../datasets/yolo.md](../datasets/yolo.md)）。
+  评估器 `iou_type="keypoints"`，pycocotools OKS，`maxDets=20`。**val 只评估有有效关键点的图**
+  （COCO-pose 为 2,346 张，不是 5,000 张）：COCO 侧按 `num_keypoints > 0`、YOLO 侧按行内
+  v>0 过滤。
 - 表头是 `Class Images Instances AP AP50 AP75 AP(M) AP(L) AR`；没有 bbox 表的 P/R 与 small
   bucket。`results.json` 写 COCO keypoints 结果（`keypoints` + `score`）。
 - `--nms` 走 pose 的 o2m 分支；`--single-cls` 对 pose 不适用。
+- 正式评估限 **D=3**（OKS 需要 x,y,v；D=2 会明确报错）；K≠17 可用（sigmas 自动换成
+  ones(k)/k）。YOLO 侧 OKS 用 bbox 面积（txt 无分割面积），与 COCO json 口径不同，
+  跨格式数字不可直接对比。
 - 训练中 FastPoseMetrics 已按 COCO keypoint 口径修正（忽略 `num_keypoints==0` 标注、OKS 用
   标注 `area`）；同一 checkpoint 与正式 AP 差约 0.02，AR@20 基本一致。训练日志只用于趋势，
   正式数字以本脚本为准。

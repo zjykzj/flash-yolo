@@ -76,9 +76,11 @@ val:   {images: val2017,   ann: annotations/person_keypoints_val2017.json}
   val keeps the GT and honestly records a miss).
 - `--limit N` samples differently per format: COCO follows json order, YOLO follows filename
   order; cross-format comparisons need the full set or aligned subsets.
-- Pose currently supports **COCO keypoints JSON only** (YOLO-pose txt is not wired);
-  `kpt_shape` is structural and must match the weights metadata. `require_keypoints` drops
-  images without valid keypoints (COCO-pose: 56,599 train / 2,346 val).
+- Pose supports **COCO keypoints JSON and YOLO-pose txt**; `kpt_shape` is structural and must
+  match the weights metadata. `require_keypoints` drops images without valid keypoints (COCO
+  reads `num_keypoints`, YOLO reads per-row v>0; COCO-pose 56,599 train / 2,346 val follows
+  this convention). Formal evaluation (pycocotools OKS) needs x,y,v — D=2 datasets support
+  training/inference only.
 
 ## 4. What `--data` means in each command
 

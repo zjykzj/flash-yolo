@@ -68,9 +68,10 @@ val:   {images: val2017,   ann: annotations/person_keypoints_val2017.json}
   （train 返回空白画布 + 空标签，val 保留 GT 记漏检）。
 - 两种格式的 `--limit N` 取样集不同：COCO 走 json 顺序、YOLO 走文件名排序；跨格式比较
   要用全量或对齐集合。
-- pose 目前只支持 **COCO keypoints json**（YOLO-pose txt 未接入）；`kpt_shape` 是结构参数，
-  必须与权重 metadata 一致。`require_keypoints` 会剔除没有有效关键点的图（COCO-pose
-  train 56,599 / val 2,346）。
+- pose 支持 **COCO keypoints json 与 YOLO-pose txt** 两种格式；`kpt_shape` 是结构参数，
+  必须与权重 metadata 一致。`require_keypoints` 会剔除没有有效关键点的图（COCO 侧看
+  `num_keypoints`、YOLO 侧看行内 v>0，COCO-pose train 56,599 / val 2,346 即此口径）。
+  正式评估（pycocotools OKS）需要 x,y,v，D=2 数据集只支持训练/推理。
 
 ## 4. 各命令里 `--data` 的用途
 
