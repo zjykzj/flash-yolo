@@ -125,6 +125,35 @@ def _make_mini_coco_pose(tmp_path, n_img=8, size=160, k=17):
     return desc
 
 
+def _make_mini_yolo_pose(tmp_path, n_img=8, size=160, k=17, d=3):
+    """迷你 YOLO-pose txt：每图 2 个框 + k 关键点（v=2），用于训练全链路冒烟"""
+    root = tmp_path / "yolo-pose"
+    for split in ("train", "val"):
+        (root / "images" / split).mkdir(parents=True)
+        (root / "labels" / split).mkdir(parents=True)
+        for i in range(n_img):
+            img = _draw(size)
+            cv2.imwrite(str(root / "images" / split / f"{i:04d}.jpg"), img)
+            lines = []
+            for x1, y1, x2, y2, _cls in _scaled_boxes(size):
+                toks = [0, (x1 + x2) / 2 / size, (y1 + y2) / 2 / size,
+                        (x2 - x1) / size, (y2 - y1) / size]
+                for q in range(k):
+                    toks += [(x1 + (q % 5 + 0.5) / 5 * (x2 - x1)) / size,
+                             (y1 + (q // 5 + 0.5) / 4 * (y2 - y1)) / size]
+                    if d == 3:
+                        toks.append(2)
+                lines.append(" ".join(f"{t:.6f}" for t in toks))
+            (root / "labels" / split / f"{i:04d}.txt").write_text("\n".join(lines) + "\n")
+    desc = tmp_path / "yolo-pose.yaml"
+    desc.write_text(
+        f"format: yolo\npath: {root}\nnames: [person]\nkpt_shape: [{k}, {d}]\n"
+        f"flip_idx: {list(range(k))}\n"
+        "train: {images: images/train, labels: labels/train}\n"
+        "val: {images: images/val, labels: labels/val}\n", encoding="utf-8")
+    return desc
+
+
 @pytest.mark.parametrize("model", ["yolo26-pose", "flash-yolo-pose"])
 def test_train_smoke_pose(tmp_path, model):
     """pose 全链路：关键点数据 -> 损失/验证 -> best 权重 metadata（kpt_shape）"""
@@ -141,6 +170,41 @@ def test_train_smoke_pose(tmp_path, model):
     wm = load_meta(trainer.run_dir / "weights" / "best.safetensors")
     assert wm["arch"] == model and wm["kpt_shape"] == [17, 3], wm
     assert (trainer.run_dir / "results.csv").exists()
+
+
+@pytest.mark.parametrize("model", ["yolo26-pose", "flash-yolo-pose"])
+def test_train_smoke_pose_yolo(tmp_path, model):
+    """YOLO-pose txt 全链路：解析 -> 损失/验证 -> best 权重 metadata（kpt_shape）"""
+    data = _make_mini_yolo_pose(tmp_path, n_img=8, size=160)
+    cfg = TrainConfig(
+        data=str(data), model=model, epochs=1, batch=2, nbs=2, imgsz=160, workers=0,
+        val_epochs=1, val_limit=4, limit=0, amp=False, mosaic=0.0, fliplr=0.0,
+        mixup=0.0, cutmix=0.0, copy_paste=0.0, close_mosaic=0, warmup_epochs=0.0,
+        aug_samples=0, plots=False,
+    )
+    trainer = Trainer(cfg, device="cpu", run_dir=tmp_path / f"run-pose-yolo-{model}")
+    trainer.train()
+    from model.weights import load_meta
+    wm = load_meta(trainer.run_dir / "weights" / "best.safetensors")
+    assert wm["arch"] == model and wm["kpt_shape"] == [17, 3], wm
+    assert (trainer.run_dir / "results.csv").exists()
+
+
+def test_train_smoke_pose_yolo_d2(tmp_path):
+    """D=2（无可见性）YOLO-pose 从零训练：头结构随描述符 (5,2)，无 kobj 损失、验证可跑"""
+    data = _make_mini_yolo_pose(tmp_path, n_img=4, size=160, k=5, d=2)
+    cfg = TrainConfig(
+        data=str(data), model="flash-yolo-pose", epochs=1, batch=2, nbs=2, imgsz=160,
+        workers=0, val_epochs=1, val_limit=2, limit=0, amp=False, mosaic=0.0, fliplr=0.0,
+        mixup=0.0, cutmix=0.0, copy_paste=0.0, close_mosaic=0, warmup_epochs=0.0,
+        aug_samples=0, plots=False,
+    )
+    trainer = Trainer(cfg, device="cpu", run_dir=tmp_path / "run-pose-yolo-d2")
+    assert trainer.kpt_shape == (5, 2) and trainer.head.kpt_shape == (5, 2)
+    trainer.train()
+    from model.weights import load_meta
+    wm = load_meta(trainer.run_dir / "weights" / "best.safetensors")
+    assert wm["arch"] == "flash-yolo-pose" and wm["kpt_shape"] == [5, 2], wm
 
 
 def test_train_smoke_custom_kpt_shape(tmp_path):
