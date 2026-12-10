@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-10
+
 ### Added
 
 - **YOLO-pose txt dataset support**: pose training and evaluation now accept YOLO-pose labels (`cls xc yc w h px py v ...`, D=2/D=3) alongside COCO keypoints json — 5-column rows fall back to all-v=0 keypoints, require_keypoints filtering matches the COCO 2,346-image protocol, and evaluation assembles the keypoints GT dict lazily for pycocotools OKS.
